@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Spice Adventure: IPS Edition</title>
+    <style>
+        :root {
+            --gold: #f1c40f; --wood: #2c1a1a; --paper: #fdf5e6;
+            --sea-k: #2980b9; --sea-c: #2c3e50; --sea-m: #16a085;
+            --glass: rgba(0, 0, 0, 0.85);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: #000; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; color: #fff; }
+
+        #game-box {
+            width: 1050px; height: 750px; background: var(--paper); border: 8px solid var(--wood);
+            display: grid; grid-template-rows: 60px 280px 1fr 100px; position: relative; border-radius: 15px; box-shadow: 0 0 100px rgba(241, 196, 15, 0.2);
+        }
+
+        /* HUD */
+        header { background: #111; color: var(--gold); padding: 0 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--gold); z-index: 100; font-weight: bold; font-size: 14px; }
+        .hud-item { display: flex; gap: 10px; align-items: center; }
+
+        /* VIEWPORT (SEA) */
+        #viewport { position: relative; background: var(--sea-k); overflow: hidden; border-bottom: 5px solid var(--wood); transition: 2s; }
+        .wave { position: absolute; width: 200%; height: 100px; background: rgba(255,255,255,0.15); bottom: -50px; border-radius: 40%; animation: drift 8s linear infinite; }
+        
+        #ship { font-size: 80px; position: absolute; bottom: 30px; left: 60px; transition: 3s ease-in-out; filter: drop-shadow(5px 10px 5px rgba(0,0,0,0.3)); z-index: 10; }
+        .island { position: absolute; bottom: 20px; font-weight: 900; color: #fff; text-shadow: 2px 2px 4px #000; text-align: center; font-size: 12px; }
+
+        /* INTERACTION PANEL */
+        main { display: grid; grid-template-columns: 1.8fr 1fr; padding: 20px; background: url('https://www.transparenttextures.com/patterns/old-map.png'), #1a1a1a; gap: 20px; }
+        .glass { background: var(--glass); backdrop-filter: blur(12px); border: 1px solid var(--gold); border-radius: 15px; padding: 20px; display: flex; flex-direction: column; }
+        
+        #dialog { font-size: 15px; line-height: 1.5; color: #ddd; margin-bottom: 15px; min-height: 80px; }
+        .btn-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+
+        button { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 13px; transition: 0.2s; background: var(--wood); color: white; border: 1px solid var(--gold); }
+        button:hover:not(:disabled) { background: #4a2c2c; transform: translateY(-2px); box-shadow: 0 4px var(--gold); }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* LOG */
+        #log { background: #000; color: #2ecc71; padding: 10px 20px; font-family: 'Courier New', monospace; font-size: 12px; overflow-y: auto; border-top: 3px solid var(--gold); }
+
+        /* OVERLAY */
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 500; display: none; justify-content: center; align-items: center; }
+        .modal { background: var(--paper); color: #2c1a1a; padding: 30px; width: 80%; height: 85%; border-radius: 10px; border: 8px double var(--wood); overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <header>
+        <div class="hud-item">🌍 ERA: <span id="ui-era">KERAJAAN</span></div>
+        <div class="hud-item">💰 EMAS: <span id="ui-gold">500</span></div>
+        <div class="hud-item">🛡️ HP: <span id="ui-hp">❤️❤️❤️</span></div>
+        <button onclick="toggleAudit()" style="background:var(--gold); color:#000; padding:2px 10px; font-size:10px;">📔 KITAB SUCI</button>
+    </header>
+
+    <div id="viewport">
+        <div class="wave" style="animation-duration: 6s;"></div>
+        <div class="island" style="left: 40px;">⚓ TERNATE</div>
+        <div class="island" style="left: 200px;">🏝️ BANDA</div>
+        <div class="island" style="left: 450px;">🏟️ BANTEN</div>
+        <div class="island" style="left: 700px;">🏯 MALAKA</div>
+        <div class="island" style="right: 40px;">🌏 MAKASSAR</div>
+        <div id="ship">🛶</div>
+    </div>
+
+    <main>
+        <div class="glass">
+            <div id="dialog">Tuan Syahbandar, laksanakan misi perdagangan 10 tahap untuk menguasai Jalur Rempah Nusantara.</div>
+            <div class="btn-grid" id="btn-area">
+                <button onclick="startMission()">MULAI EKSPEDISI PERTAMA</button>
+            </div>
+        </div>
+        <div class="glass">
+            <h4 style="color:var(--gold); margin-bottom:10px;">LOGISTIK & BUFF</h4>
+            <button onclick="buyBuff('hp')" style="width:100%; margin-bottom:8px;">➕ REPARASI KAPAL (400G)</button>
+            <button onclick="buyBuff('hint')" style="width:100%;">💡 KOMPAS ANALISIS (200G)</button>
+            <p style="font-size:10px; margin-top:10px; color:#aaa;">*Kompas menghapus 1 jawaban salah.</p>
+        </div>
+    </main>
+
+    <div id="log">> Siap berlayar...</div>
+
+    <div id="modal" class="overlay">
+        <div class="modal">
+            <h2 style="text-align:center; border-bottom:3px solid #333;">📜 KITAB SUCI JALUR REMPAH</h2>
+            <div id="audit-content" style="margin-top:20px;">Kumpulkan 10 fragmen sejarah dari setiap misi.</div>
+            <button onclick="toggleAudit()" style="width:100%; margin-top:20px;">KEMBALI</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { era: "KERAJAAN", ship: "🛶", bg: "#2980b9", q: "Analisis: Mengapa Kerajaan Sriwijaya dan Majapahit sangat bergantung pada kendali Pelabuhan dan Jalur Laut?", a: ["Hanya untuk wisata", "Pusat distribusi & pengawasan arus rempah", "Menghindari pajak darat", "Memperluas wilayah pertanian"], c: 1, n: "1. Analisis awal menunjukkan Jalur Rempah Nusantara bermula dari kejayaan Kerajaan Nusantara hingga Modern." },
+        { era: "KERAJAAN", ship: "🛶", bg: "#2980b9", q: "Identifikasi: Bagaimana bentuk interaksi perdagangan di pelabuhan Ternate dan Tidore sebelum masa Kolonial?", a: ["Monopoli ketat", "Diplomasi prestige & barter bebas", "Sistem saham", "Ekspor industri"], c: 1, n: "2. Identifikasi aktivitas persebaran perdagangan berpusat pada hubungan diplomatik Jalur Laut." },
+        { era: "KERAJAAN", ship: "🛶", bg: "#2980b9", q: "Wilayah: Manakah daerah yang dikenal sebagai 'The Spice Islands' utama dalam Jalur Rempah?", a: ["Jawa Tengah", "Kepulauan Maluku & Banda", "Sumatra Utara", "Kalimantan Barat"], c: 1, n: "3. Wilayah Pelabuhan tradisional di Maluku menjadi jantung persebaran rempah dunia." },
+        { era: "KERAJAAN", ship: "🛶", bg: "#2980b9", q: "Strategi: Jalur laut Nusantara menghubungkan pasar dunia timur dan barat melalui selat strategis, yaitu?", a: ["Selat Sunda", "Selat Malaka", "Selat Bali", "Selat Makassar"], c: 1, n: "4. Jalur laut tradisional dianalisis sebagai rute paling vital dari masa kerajaan nusantara." },
+        { era: "KOLONIAL", ship: "⛵", bg: "#2c3e50", q: "Continuity: Apa perubahan drastis yang terjadi pada sistem Pelabuhan saat VOC mulai berkuasa?", a: ["Perdagangan makin bebas", "Sistem Monopoli & Pemaksaan", "Penghapusan pajak laut", "Modernisasi kapal lokal"], c: 1, n: "5. Terjadi perubahan (change) dari perdagangan bebas menjadi sistem Monopoli pada masa Kolonial." },
+        { era: "KOLONIAL", ship: "⛵", bg: "#2c3e50", q: "Analisis VOC: Mengapa VOC menerapkan taktik 'Verplichte Leverantie' di daerah jajahan?", a: ["Meningkatkan kesejahteraan petani", "Menjamin aliran rempah murah secara paksa", "Membangun pelabuhan modern", "Melindungi pedagang lokal"], c: 1, n: "6. Bentuk aktivitas kolonial berfokus pada pemaksaan distribusi melalui kontrol Pelabuhan." },
+        { era: "KOLONIAL", ship: "⛵", bg: "#2c3e50", q: "Wilayah: Pelabuhan Banten menjadi sangat penting pada masa Kolonial karena?", a: ["Dekat dengan Australia", "Alternatif perdagangan setelah Malaka jatuh ke Portugis", "Pusat industri tekstil", "Tempat peristirahatan Gubernur"], c: 1, n: "7. Pelabuhan Banten dan Batavia menjadi saksi keberlanjutan perubahan peta dagang." },
+        { era: "KOLONIAL", ship: "⛵", bg: "#2c3e50", q: "Dampak: Bagaimana pengaruh kebijakan Monopoli terhadap pelabuhan-pelabuhan lokal di Nusantara?", a: ["Makin ramai dan kaya", "Mengalami kemunduran akibat pembatasan akses", "Menjadi pusat teknologi", "Tidak berpengaruh"], c: 1, n: "8. Analisis masa Kolonial menunjukkan kerusakan sistem distribusi bebas masa lalu." },
+        { era: "MODERN", ship: "🛳️", bg: "#16a085", q: "Modern Link: Bagaimana visi Indonesia sebagai 'Poros Maritim Dunia' menghubungkan sejarah Jalur Rempah ke masa kini?", a: ["Mengembalikan sistem monopoli", "Membangun kembali konektivitas laut sebagai kekuatan ekonomi", "Menghapus semua pelabuhan", "Hanya untuk parade kapal"], c: 1, n: "9. Menghubungkan perdagangan masa lalu dengan kehidupan masa kini (Poros Maritim Dunia)." },
+        { era: "MODERN", ship: "🛳️", bg: "#16a085", q: "Kesimpulan: Apa inti dari analisis Jalur Rempah Nusantara dari masa ke masa bagi masyarakat modern?", a: ["Hanya nostalgia sejarah", "Fondasi identitas ekonomi & diplomasi global Indonesia", "Tidak ada manfaat ekonomi", "Beban sejarah"], c: 1, n: "10. Jalur rempah masa lalu dianalisis sebagai modal keberlanjutan ekonomi modern Indonesia." }
+    ];
+
+    let state = { qIdx: 0, gold: 500, hp: 3, notes: [] };
+
+    function render() {
+        document.getElementById('ui-gold').innerText = state.gold;
+        document.getElementById('ui-hp').innerText = "❤️".repeat(state.hp);
+        document.getElementById('ui-era').innerText = questions[state.qIdx].era;
+        if(state.hp <= 0) { alert("Ekspedisi Gagal! Kapal tenggelam."); location.reload(); }
+    }
+
+    function log(msg) {
+        const l = document.getElementById('log');
+        l.innerHTML += `<div>> ${msg}</div>`;
+        l.scrollTop = l.scrollHeight;
+    }
+
+    function startMission() {
+        const q = questions[state.qIdx];
+        document.getElementById('dialog').innerText = q.q;
+        document.getElementById('viewport').style.background = q.bg;
+        document.getElementById('ship').innerText = q.ship;
+        
+        const area = document.getElementById('btn-area');
+        area.innerHTML = "";
+        q.a.forEach((opt, i) => {
+            const b = document.createElement('button');
+            b.innerText = opt;
+            b.id = `opt-${i}`;
+            b.onclick = () => check(i === q.c);
+            area.appendChild(b);
+        });
+        
+        document.getElementById('ship').style.left = (state.qIdx * 80 + 50) + "px";
+    }
+
+    function check(win) {
+        if(win) {
+            state.gold += 300;
+            state.notes.push(questions[state.qIdx].n);
+            log(`Misi ${state.qIdx+1} Berhasil! +300G.`);
+            state.qIdx++;
+            if(state.qIdx >= questions.length) {
+                alert("LEGACY COMPLETE! Kamu telah menguasai sejarah Jalur Rempah.");
+                state.qIdx = 0;
+            }
+            updateAudit();
+        } else {
+            state.hp--;
+            log("Analisis Salah! Lambung kapal rusak.");
+        }
+        render();
+        startMission();
+    }
+
+    function buyBuff(type) {
+        if(type === 'hp' && state.gold >= 400 && state.hp < 3) {
+            state.gold -= 400; state.hp++; log("Kapal diperbaiki."); render();
+        } else if(type === 'hint' && state.gold >= 200) {
+            state.gold -= 200;
+            const q = questions[state.qIdx];
+            for(let i=0; i<q.a.length; i++) {
+                if(i !== q.c) { document.getElementById(`opt-${i}`).disabled = true; break; }
+            }
+            log("Kompas digunakan. 1 opsi salah dihapus."); render();
+        } else { log("Emas tidak cukup!"); }
+    }
+
+    function toggleAudit() {
+        const m = document.getElementById('modal');
+        m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    function updateAudit() {
+        document.getElementById('audit-content').innerHTML = state.notes.map(n => `<div style="margin-bottom:10px; border-left:3px solid var(--gold); padding-left:10px;">${n}</div>`).join("");
+    }
+
+    render();
+</script>
+</body>
+</html>
